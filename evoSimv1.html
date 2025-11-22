@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EvoSim: Genetic Life</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-color: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent-color: #00d4ff;
+            --danger-color: #ff4757;
+            --success-color: #2ecc71;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Layout */
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        .sidebar {
+            width: 340px;
+            background-color: var(--panel-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-right: 1px solid #333;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .main-view {
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #050505;
+            overflow: hidden;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        /* UI Components */
+        h1 { font-size: 1.2rem; margin: 0 0 5px 0; color: var(--accent-color); text-transform: uppercase; letter-spacing: 1px; }
+        h2 { font-size: 0.9rem; margin: 15px 0 5px 0; color: #888; border-bottom: 1px solid #444; padding-bottom: 2px; }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+
+        label { font-size: 0.8rem; display: flex; justify-content: space-between; }
+        span.value { color: var(--accent-color); font-weight: bold; }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-color);
+            background: transparent;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+            background-color: #333;
+            color: white;
+            font-size: 0.8rem;
+        }
+
+        button:hover { background-color: #444; }
+        button.primary { background-color: var(--accent-color); color: #000; }
+        button.primary:hover { background-color: #00b7db; }
+        button.danger { background-color: var(--danger-color); }
+        button.danger:hover { background-color: #ff2e40; }
+        button.success { background-color: var(--success-color); color: #000; }
+
+        /* Stats & Species List */
+        .stats-panel {
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+
+        .species-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .species-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #252525;
+            padding: 6px 10px;
+            border-radius: 3px;
+            font-size: 0.75rem;
+            cursor: help;
+            transition: background 0.2s;
+        }
+        
+        .species-item:hover {
+            background: #333;
+        }
+
+        .species-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .species-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        /* Tooltips */
+        .tooltip {
+            position: absolute;
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #555;
+            padding: 10px;
+            border-radius: 4px;
+            pointer-events: none;
+            font-size: 0.8rem;
+            display: none;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            min-width: 200px;
+            line-height: 1.4;
+        }
+        
+        .tooltip h3 { margin: 0 0 5px 0; font-size: 0.9rem; color: var(--accent-color); }
+        .tooltip p { margin: 0; color: #ccc; }
+        .tooltip .prop { color: #888; margin-right: 5px; }
+        .tooltip .val { color: #fff; font-weight: bold; }
+
+        /* Family Tree Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            width: 80%;
+            height: 80%;
+            border-radius: 8px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            position: relative;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .tree-container {
+            flex-grow: 1;
+            overflow: auto;
+            position: relative;
+            background: #111;
+            border-radius: 4px;
+            padding: 20px;
+        }
+
+        .tree-node {
+            padding: 5px 10px;
+            margin: 5px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            display: inline-block;
+            border: 1px solid #444;
+            min-width: 100px;
+            text-align: center;
+        }
+
+        /* SVG Tree Lines */
+        svg.tree-lines {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+        }
+
+        .close-btn {
+            background: transparent;
+            color: #fff;
+            border: 1px solid #444;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .close-btn:hover { background: #333; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="sidebar">
+        <div>
+            <h1>EvoSim v2</h1>
+            <div style="font-size: 0.75rem; color:#777;">Behavior & Lineage Update</div>
+        </div>
+
+        <div class="btn-row">
+            <button id="btn-play" class="primary">Pause</button>
+            <button id="btn-step">Step</button>
+            <button id="btn-reset" class="danger">Reset</button>
+        </div>
+
+        <h2>Initialization</h2>
+        <div class="control-group">
+            <label>Initial Species Count <span id="val-init-count" class="value">4</span></label>
+            <input type="range" id="slider-init-count" min="1" max="20" step="1" value="4">
+        </div>
+
+        <h2>Global Settings</h2>
+        <div class="control-group">
+            <label>Simulation Speed <span id="val-speed" class="value">30ms</span></label>
+            <input type="range" id="slider-speed" min="10" max="500" step="10" value="30">
+        </div>
+
+        <div class="control-group">
+            <label>Mutation Chance <span id="val-mutation" class="value">5%</span></label>
+            <input type="range" id="slider-mutation" min="0" max="100" step="1" value="5">
+        </div>
+        
+        <div class="control-group">
+            <label>Cloning Age <span id="val-age" class="value">80</span></label>
+            <input type="range" id="slider-age" min="10" max="200" step="5" value="80">
+        </div>
+
+        <h2>Data</h2>
+        <div class="btn-row" style="margin-top:0;">
+            <button id="btn-tree" class="success">View Family Tree</button>
+        </div>
+        
+        <div class="stats-panel" style="margin-top:10px;">
+            <div>Gen: <span id="stat-gen" style="color:white">0</span></div>
+            <div>Pop: <span id="stat-pop" style="color:white">0</span></div>
+            <div>Total Species: <span id="stat-species-total" style="color:white">0</span></div>
+        </div>
+
+        <h2>Active Species <small>(Hover for behavior)</small></h2>
+        <div class="species-list" id="species-list">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+
+    <div class="main-view" id="canvas-container">
+        <canvas id="simCanvas"></canvas>
+        <!-- General Tooltip for Cells -->
+        <div id="tooltip" class="tooltip"></div>
+        <!-- Sidebar specific tooltip -->
+        <div id="sidebar-tooltip" class="tooltip" style="position: fixed;"></div>
+    </div>
+</div>
+
+<!-- Family Tree Modal -->
+<div class="modal-overlay" id="tree-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 style="margin:0; border:none;">Species Family Tree</h2>
+            <button class="close-btn" onclick="document.getElementById('tree-modal').style.display='none'">X</button>
+        </div>
+        <div class="tree-container" id="tree-view">
+            <!-- D3-like tree or simple list will go here -->
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * CONFIGURATION & STATE
+ */
+const config = {
+    cellSize: 5,
+    gridWidth: 0,
+    gridHeight: 0,
+    speed: 30,
+    mutationRate: 0.05,
+    reproductionAge: 80,
+    initSpecies: 4,
+    running: true,
+    colors: {
+        background: '#050505',
+        gridLines: '#111111'
+    }
+};
+
+// Syllables for procedural name generation
+const syllables = ['al', 'be', 'xi', 'qo', 'nu', 'ka', 'ro', 'ma', 'ze', 'ta', 'lu', 'po', 'wi', 'di', 'vor', 'gen'];
+const suffixes = ['-A', '-B', '-X', '-Z', '-Om', '-Ka', 'Prime', 'Neo'];
+
+// Movement Behaviors
+const BEHAVIORS = {
+    STATIC: { id: 'static', name: 'Static', dx: 0, dy: 0, chance: 0 },
+    DRIFT_UP: { id: 'up', name: 'Drift North', dx: 0, dy: -1, chance: 0.3 },
+    DRIFT_DOWN: { id: 'down', name: 'Drift South', dx: 0, dy: 1, chance: 0.3 },
+    DRIFT_LEFT: { id: 'left', name: 'Drift West', dx: -1, dy: 0, chance: 0.3 },
+    DRIFT_RIGHT: { id: 'right', name: 'Drift East', dx: 1, dy: 0, chance: 0.3 },
+    JITTER: { id: 'jitter', name: 'Jitter', dx: 0, dy: 0, chance: 0.5, random: true },
+    AGGRESSIVE: { id: 'aggro', name: 'Hunter', dx: 0, dy: 0, chance: 0.8, random: true } // fast jitter
+};
+
+let grid = [];
+let nextGrid = [];
+let animationId;
+let generation = 0;
+let lastTime = 0;
+let speciesRegistry = {}; // id -> Species
+
+// UI Refs
+const ui = {
+    btnPlay: document.getElementById('btn-play'),
+    btnStep: document.getElementById('btn-step'),
+    btnReset: document.getElementById('btn-reset'),
+    btnTree: document.getElementById('btn-tree'),
+    modal: document.getElementById('tree-modal'),
+    treeView: document.getElementById('tree-view'),
+    
+    sliderSpeed: document.getElementById('slider-speed'),
+    sliderMutation: document.getElementById('slider-mutation'),
+    sliderAge: document.getElementById('slider-age'),
+    sliderInit: document.getElementById('slider-init-count'),
+    
+    valSpeed: document.getElementById('val-speed'),
+    valMutation: document.getElementById('val-mutation'),
+    valAge: document.getElementById('val-age'),
+    valInit: document.getElementById('val-init-count'),
+    
+    statGen: document.getElementById('stat-gen'),
+    statPop: document.getElementById('stat-pop'),
+    statSpeciesTotal: document.getElementById('stat-species-total'),
+    
+    speciesList: document.getElementById('species-list'),
+    tooltip: document.getElementById('tooltip'),
+    sidebarTooltip: document.getElementById('sidebar-tooltip')
+};
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const container = document.getElementById('canvas-container');
+
+/**
+ * LOGIC CLASSES
+ */
+
+class Species {
+    constructor(name, colorHue, parentId = null) {
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.name = name;
+        this.hue = colorHue;
+        this.parentId = parentId;
+        this.surviveRules = [2, 3]; // Standard GoL
+        this.bornRules = [3];       // Standard GoL
+        
+        // Behavior / Movement
+        this.behavior = BEHAVIORS.STATIC;
+        
+        // Register
+        speciesRegistry[this.id] = this;
+    }
+
+    getColor(age) {
+        const l = Math.min(50 + (age / 2), 75); 
+        return `hsl(${this.hue}, 85%, ${l}%)`;
+    }
+
+    getDesc() {
+        let moveText = "None";
+        if(this.behavior.id !== 'static') {
+            moveText = `${this.behavior.name} (${Math.round(this.behavior.chance*100)}% chance)`;
+        }
+        
+        const parentName = this.parentId && speciesRegistry[this.parentId] 
+            ? speciesRegistry[this.parentId].name 
+            : "Primordial Soup";
+
+        return `
+            <h3>${this.name}</h3>
+            <div><span class="prop">Origin:</span> <span class="val">${parentName}</span></div>
+            <div><span class="prop">Movement:</span> <span class="val">${moveText}</span></div>
+            <div><span class="prop">Survival:</span> <span class="val">${this.surviveRules.join(',')} neighbors</span></div>
+            <div><span class="prop">Birth:</span> <span class="val">${this.bornRules.join(',')} neighbors</span></div>
+        `;
+    }
+}
+
+class Cell {
+    constructor(species) {
+        this.species = species;
+        this.age = 0;
+    }
+}
+
+/**
+ * UTILS
+ */
+function generateName() {
+    const s1 = syllables[Math.floor(Math.random() * syllables.length)];
+    const s2 = syllables[Math.floor(Math.random() * syllables.length)];
+    return s1.charAt(0).toUpperCase() + s1.slice(1) + s2;
+}
+
+function mutate(parentSpecies) {
+    let newHue = (parentSpecies.hue + (Math.random() * 40 - 20) + 360) % 360;
+    let newName = parentSpecies.name;
+    
+    if (Math.random() < 0.6) {
+         newName += suffixes[Math.floor(Math.random() * suffixes.length)];
+    } else {
+        newName = generateName(); // Total rename
+    }
+
+    // Inherit rules initially
+    let newSpecies = new Species(newName, newHue, parentSpecies.id);
+    newSpecies.surviveRules = [...parentSpecies.surviveRules];
+    newSpecies.bornRules = [...parentSpecies.bornRules];
+    newSpecies.behavior = parentSpecies.behavior;
+
+    // 1. Mutate Rules
+    if (Math.random() < 0.15) {
+        // Add/Remove survival rule
+        const num = Math.floor(Math.random() * 8) + 1;
+        if(newSpecies.surviveRules.includes(num)) {
+             if(newSpecies.surviveRules.length > 1) newSpecies.surviveRules = newSpecies.surviveRules.filter(n => n !== num);
+        } else {
+            newSpecies.surviveRules.push(num);
+        }
+    }
+
+    // 2. Mutate Behavior (Movement)
+    if (Math.random() < 0.2) {
+        const keys = Object.keys(BEHAVIORS);
+        const k = keys[Math.floor(Math.random() * keys.length)];
+        newSpecies.behavior = BEHAVIORS[k];
+        
+        // Slight mutation to speed/chance
+        if(newSpecies.behavior.chance > 0) {
+            // Clone behavior object to avoid affecting other species sharing the ref
+            newSpecies.behavior = { ...newSpecies.behavior }; 
+            newSpecies.behavior.chance = Math.min(0.9, Math.max(0.1, newSpecies.behavior.chance + (Math.random() * 0.2 - 0.1)));
+        }
+    }
+
+    return newSpecies;
+}
+
+function getIndex(x, y) {
+    const wx = (x + config.gridWidth) % config.gridWidth;
+    const wy = (y + config.gridHeight) % config.gridHeight;
+    return wy * config.gridWidth + wx;
+}
+
+function getCoords(index) {
+    return {
+        x: index % config.gridWidth,
+        y: Math.floor(index / config.gridWidth)
+    };
+}
+
+/**
+ * CORE SIMULATION
+ */
+
+function initGrid() {
+    grid = new Array(config.gridWidth * config.gridHeight).fill(null);
+    speciesRegistry = {};
+    generation = 0;
+    
+    const count = config.initSpecies;
+    
+    for(let s=0; s<count; s++) {
+        const baseHue = (360 / count) * s;
+        const sp = new Species(generateName(), baseHue);
+        
+        // Assign random starting behavior
+        const keys = Object.keys(BEHAVIORS);
+        sp.behavior = BEHAVIORS[keys[Math.floor(Math.random() * keys.length)]];
+
+        // Create Cluster
+        const cx = Math.floor(Math.random() * config.gridWidth);
+        const cy = Math.floor(Math.random() * config.gridHeight);
+        
+        for(let i=0; i<150; i++) {
+            const ox = Math.floor(Math.random() * 16 - 8);
+            const oy = Math.floor(Math.random() * 16 - 8);
+            const idx = getIndex(cx + ox, cy + oy);
+            grid[idx] = new Cell(sp);
+        }
+    }
+    updateUIStats({ activePop: 0, speciesCounts: {} }); // reset UI
+}
+
+// Phase 1: Movement
+function movePhase() {
+    // To prevent race conditions (moving cell A to B, then processing B),
+    // We create a temporary grid for movement results.
+    // Cells that don't move stay. Cells that move clear their old spot.
+    
+    // However, standard GoL is synchronous. 
+    // We will treat movement as: "Cells declare intent to move. If target empty, they move."
+    
+    let movedGrid = new Array(grid.length).fill(null);
+    
+    // To handle collisions (two cells moving to same spot), we just first-come-first-serve 
+    // or simple overwrite.
+    
+    // Copy static cells first, or process? 
+    // We need to iterate ALL cells. 
+    
+    // Optimization: Single pass.
+    // If a cell wants to move, we check the spot in 'grid' (is it empty now?) 
+    // AND 'movedGrid' (did someone else just move there?).
+    
+    // PROBLEM: A cell at X moves to X+1. 
+    // If we process X first, we write to X+1.
+    // If we process X+1 next, it sees itself occupied? 
+    // Movement is tricky in parallel. 
+    
+    // SIMPLE APPROACH:
+    // 1. Create 'nextPositions' array initialized to null.
+    // 2. Shuffle or iterate. For each cell:
+    //    - Pick target (dx, dy). 
+    //    - If target cell is empty in CURRENT grid: mark intention.
+    //    - Check collision in intention map.
+    
+    // Let's use a simpler heuristic for "Agent Behavior" on a grid:
+    // We iterate. If cell wants to move to empty neighbor, we swap them in CURRENT grid immediately? 
+    // No, that biases direction (scanning Left->Right makes right-movement fast).
+    
+    // We will use a "Move Buffer".
+    // 1. Copy grid to temp.
+    // 2. Iterate grid. If cell stays, put in temp. If moves, put in temp at new pos IF empty.
+    
+    const tempGrid = new Array(grid.length).fill(null);
+    const occupied = new Uint8Array(grid.length).fill(0); // 1 if taken
+    
+    // First, mark current positions as occupied to prevent walking into walls?
+    // No, we want to move INTO empty space.
+    
+    // 1. Decision Phase
+    const moves = []; // { fromIdx, toIdx, cell }
+    
+    for(let i=0; i<grid.length; i++) {
+        const cell = grid[i];
+        if(!cell) continue;
+        
+        const beh = cell.species.behavior;
+        let tx = 0, ty = 0;
+        let moving = false;
+
+        if(beh.id !== 'static' && Math.random() < beh.chance) {
+            const pos = getCoords(i);
+            if(beh.random) {
+                // Jitter
+                const rx = Math.floor(Math.random()*3)-1;
+                const ry = Math.floor(Math.random()*3)-1;
+                if(rx!==0 || ry!==0) {
+                    tx = pos.x + rx;
+                    ty = pos.y + ry;
+                    moving = true;
+                }
+            } else {
+                // Directional
+                tx = pos.x + beh.dx;
+                ty = pos.y + beh.dy;
+                moving = true;
+            }
+        }
+
+        if(moving) {
+            const targetIdx = getIndex(tx, ty);
+            // Check if target is currently empty
+            if(!grid[targetIdx]) {
+                moves.push({ from: i, to: targetIdx, cell: cell });
+            } else {
+                // Blocked, stay
+                moves.push({ from: i, to: i, cell: cell });
+            }
+        } else {
+            // Stay
+            moves.push({ from: i, to: i, cell: cell });
+        }
+    }
+    
+    // 2. Resolution Phase
+    // We construct the grid for the start of the Life Phase
+    // If multiple cells want the same 'to', random wins.
+    
+    // Reset grid for overwrite
+    // Actually, we can't modify 'grid' in place cleanly without losing data. 
+    // We build 'postMoveGrid'.
+    const postMoveGrid = new Array(grid.length).fill(null);
+    
+    // Shuffle moves to avoid directional bias in collision resolution
+    // Fisher-Yates shuffle for 'moves' array is too slow for 10000+ cells per frame?
+    // We'll skip shuffle for performance and accept slight index bias.
+    
+    for(let m of moves) {
+        if(postMoveGrid[m.to] === null) {
+            postMoveGrid[m.to] = m.cell;
+        } else {
+            // Collision! Bounce back to 'from'.
+            // If 'from' is also taken (rare chain reaction), they die (crushed)? 
+            // Or we ensure 'from' is available? 
+            // Simplest: If target taken, try to put back at source.
+            if(postMoveGrid[m.from] === null) {
+                postMoveGrid[m.from] = m.cell;
+            } else {
+                // Both target and source taken by other movers? 
+                // Cell is crushed. (Density Control)
+            }
+        }
+    }
+    
+    grid = postMoveGrid;
+}
+
+
+function countNeighbors(x, y) {
+    let count = 0;
+    let neighborSpecies = {}; 
+    
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const idx = getIndex(x + dx, y + dy);
+            const neighbor = grid[idx];
+            if (neighbor) {
+                count++;
+                const sid = neighbor.species.id;
+                if(!neighborSpecies[sid]) neighborSpecies[sid] = { s: neighbor.species, c: 0 };
+                neighborSpecies[sid].c++;
+            }
+        }
+    }
+    return { count, neighborSpecies };
+}
+
+function update() {
+    // 1. Movement Phase
+    movePhase();
+
+    // 2. Life Phase (Game of Life)
+    let activePop = 0;
+    const speciesCounts = {};
+    nextGrid.fill(null); // Clear buffer
+
+    for (let y = 0; y < config.gridHeight; y++) {
+        for (let x = 0; x < config.gridWidth; x++) {
+            const idx = y * config.gridWidth + x;
+            const cell = grid[idx];
+            const { count, neighborSpecies } = countNeighbors(x, y);
+            
+            let nextCell = null;
+
+            if (cell) {
+                // Survival
+                const survive = cell.species.surviveRules.includes(count);
+                if (survive) {
+                    nextCell = new Cell(cell.species);
+                    nextCell.age = cell.age + 1;
+
+                    // Old Age Cloning
+                    if (nextCell.age > config.reproductionAge) {
+                        // Attempt clone to random neighbor
+                        if (Math.random() < 0.1) { 
+                             // We don't actually spawn here, we reset age to represent 'energy spent'
+                             // Real spawning happens in empty cells logic below
+                             nextCell.age = 0;
+                        }
+                    }
+                }
+            } else {
+                // Birth
+                // Find dominant species
+                let max = 0;
+                let dom = null;
+                for(let k in neighborSpecies) {
+                    if(neighborSpecies[k].c > max) { max = neighborSpecies[k].c; dom = neighborSpecies[k].s; }
+                }
+
+                if (dom) {
+                    const born = dom.bornRules.includes(count);
+                    if (born) {
+                        let childSpecies = dom;
+                        if (Math.random() < config.mutationRate) childSpecies = mutate(dom);
+                        nextCell = new Cell(childSpecies);
+                    }
+                }
+            }
+            
+            // Special Case: Old Age expansion (Invasive)
+            // If cell is empty, but a neighbor is OLD, allow colonization
+            if (!nextCell && !cell) {
+                 // Scan neighbors for an old one
+                 // Optimization: we already scanned neighbors. check cache?
+                 // We can't easily access the specific neighbor objects from the count loop without storing them.
+                 // We'll do a quick rescan or just rely on normal birth?
+                 // User requested "Duplicate if alive for certain time".
+                 // Let's do: If a neighbor is old, 10% chance to spawn here.
+                 
+                 // To avoid double scanning, let's assume "Birth" rules cover most reproduction.
+                 // The 'Old Age' mechanic is basically: "Ignore birth rules, just spawn".
+                 
+                 for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if(dx===0 && dy===0) continue;
+                        const nIdx = getIndex(x+dx, y+dy);
+                        const n = grid[nIdx];
+                        if(n && n.age > config.reproductionAge && Math.random() < 0.05) {
+                            let cs = n.species;
+                            if (Math.random() < config.mutationRate) cs = mutate(n.species);
+                            nextCell = new Cell(cs);
+                            break; 
+                        }
+                    }
+                    if(nextCell) break;
+                 }
+            }
+
+            nextGrid[idx] = nextCell;
+
+            if (nextCell) {
+                activePop++;
+                const sName = nextCell.species.name;
+                if(!speciesCounts[sName]) {
+                    speciesCounts[sName] = { 
+                        count: 0, 
+                        color: nextCell.species.getColor(0),
+                        speciesObj: nextCell.species // ref for tooltip
+                    };
+                }
+                speciesCounts[sName].count++;
+            }
+        }
+    }
+
+    // Swap
+    let temp = grid;
+    grid = nextGrid;
+    nextGrid = temp;
+    
+    generation++;
+    return { activePop, speciesCounts };
+}
+
+function draw() {
+    ctx.fillStyle = config.colors.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const size = config.cellSize - 1;
+
+    for (let i = 0; i < grid.length; i++) {
+        const cell = grid[i];
+        if (cell) {
+            const pos = getCoords(i);
+            const x = pos.x * config.cellSize;
+            const y = pos.y * config.cellSize;
+            
+            ctx.fillStyle = cell.species.getColor(cell.age);
+            ctx.fillRect(x, y, size, size);
+            
+            // Old age indicator
+            if (cell.age > config.reproductionAge) {
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(x + size/2 - 1, y + size/2 - 1, 2, 2);
+            }
+        }
+    }
+}
+
+function loop(timestamp) {
+    if (!config.running) return;
+
+    const elapsed = timestamp - lastTime;
+    if (elapsed > config.speed) {
+        const stats = update();
+        draw();
+        updateUIStats(stats);
+        lastTime = timestamp;
+    }
+    animationId = requestAnimationFrame(loop);
+}
+
+/**
+ * UI HANDLING
+ */
+
+function resize() {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    config.gridWidth = Math.floor(width / config.cellSize);
+    config.gridHeight = Math.floor(height / config.cellSize);
+    canvas.width = config.gridWidth * config.cellSize;
+    canvas.height = config.gridHeight * config.cellSize;
+    initGrid();
+    draw();
+}
+
+function updateUIStats(stats) {
+    ui.statGen.innerText = generation;
+    ui.statPop.innerText = stats.activePop;
+    ui.statSpeciesTotal.innerText = Object.keys(speciesRegistry).length;
+
+    const sorted = Object.entries(stats.speciesCounts)
+        .sort((a, b) => b[1].count - a[1].count)
+        .slice(0, 12);
+
+    ui.speciesList.innerHTML = sorted.map(([name, data]) => `
+        <div class="species-item" data-id="${data.speciesObj.id}">
+            <div class="species-info">
+                <span class="species-color" style="background-color: ${data.color}"></span>
+                <span>${name}</span>
+            </div>
+            <span>${data.count}</span>
+        </div>
+    `).join('');
+    
+    // Re-attach hover listeners for dynamic list
+    document.querySelectorAll('.species-item').forEach(item => {
+        item.addEventListener('mouseenter', (e) => {
+            const sid = item.getAttribute('data-id');
+            const sp = speciesRegistry[sid];
+            if(sp) {
+                ui.sidebarTooltip.innerHTML = sp.getDesc();
+                ui.sidebarTooltip.style.display = 'block';
+                
+                // Position tooltip to the right of the sidebar item
+                const rect = item.getBoundingClientRect();
+                ui.sidebarTooltip.style.left = (rect.right + 10) + 'px';
+                ui.sidebarTooltip.style.top = Math.min(rect.top, window.innerHeight - 200) + 'px';
+            }
+        });
+        item.addEventListener('mouseleave', () => {
+            ui.sidebarTooltip.style.display = 'none';
+        });
+    });
+}
+
+// Event Listeners
+ui.btnPlay.addEventListener('click', () => {
+    config.running = !config.running;
+    ui.btnPlay.innerText = config.running ? "Pause" : "Play";
+    ui.btnPlay.classList.toggle('primary');
+    if (config.running) loop(performance.now());
+});
+
+ui.btnStep.addEventListener('click', () => {
+    config.running = false;
+    ui.btnPlay.innerText = "Play";
+    ui.btnPlay.classList.add('primary');
+    const stats = update();
+    draw();
+    updateUIStats(stats);
+});
+
+ui.btnReset.addEventListener('click', () => {
+    initGrid();
+    draw();
+});
+
+ui.sliderSpeed.addEventListener('input', (e) => {
+    config.speed = parseInt(e.target.value);
+    ui.valSpeed.innerText = config.speed + "ms";
+});
+
+ui.sliderMutation.addEventListener('input', (e) => {
+    config.mutationRate = parseInt(e.target.value) / 100;
+    ui.valMutation.innerText = parseInt(e.target.value) + "%";
+});
+
+ui.sliderAge.addEventListener('input', (e) => {
+    config.reproductionAge = parseInt(e.target.value);
+    ui.valAge.innerText = config.reproductionAge;
+});
+
+ui.sliderInit.addEventListener('input', (e) => {
+    config.initSpecies = parseInt(e.target.value);
+    ui.valInit.innerText = config.initSpecies;
+});
+
+// FAMILY TREE VISUALIZATION
+ui.btnTree.addEventListener('click', () => {
+    ui.modal.style.display = 'flex';
+    renderTree();
+});
+
+function renderTree() {
+    const container = ui.treeView;
+    container.innerHTML = '';
+    
+    // Simple Tree Algorithm:
+    // 1. Find Roots (no parent)
+    // 2. Recursively render children
+    
+    const roots = Object.values(speciesRegistry).filter(s => !s.parentId || !speciesRegistry[s.parentId]);
+    
+    // Group by children
+    const childrenMap = {};
+    Object.values(speciesRegistry).forEach(s => {
+        if(s.parentId) {
+            if(!childrenMap[s.parentId]) childrenMap[s.parentId] = [];
+            childrenMap[s.parentId].push(s);
+        }
+    });
+
+    function createNode(species, depth) {
+        const div = document.createElement('div');
+        div.style.marginLeft = (depth * 20) + 'px';
+        div.style.borderLeft = '1px solid #444';
+        div.style.paddingLeft = '10px';
+        div.style.marginBottom = '5px';
+        
+        const color = species.getColor(20);
+        div.innerHTML = `
+            <span style="color:${color}; font-weight:bold;">${species.name}</span>
+            <span style="color:#666; font-size:0.7rem;">(${species.behavior.name})</span>
+        `;
+        
+        container.appendChild(div);
+        
+        const children = childrenMap[species.id] || [];
+        children.forEach(c => createNode(c, depth + 1));
+    }
+
+    if(roots.length === 0 && Object.keys(speciesRegistry).length > 0) {
+        // Fallback if roots lost
+        container.innerHTML = "<div>No roots found (Circular lineage or error)</div>";
+    }
+
+    roots.forEach(r => createNode(r, 0));
+}
+
+// Interaction
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / config.cellSize);
+    const y = Math.floor((e.clientY - rect.top) / config.cellSize);
+    const idx = getIndex(x, y);
+    const cell = grid[idx];
+
+    if (cell) {
+        ui.tooltip.style.display = 'block';
+        ui.tooltip.style.left = (e.clientX + 15) + 'px';
+        ui.tooltip.style.top = (e.clientY + 15) + 'px';
+        ui.tooltip.innerHTML = cell.species.getDesc() + `<br>Age: ${cell.age}`;
+    } else {
+        ui.tooltip.style.display = 'none';
+    }
+});
+
+window.addEventListener('resize', resize);
+
+// Initialize
+resize();
+loop(0);
+
+</script>
+</body>
+</html>

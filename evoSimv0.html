@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EvoSim: Evolutionary Ecosystem Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS for a better game/sim look */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Dark background for a serious sim feel */
+            color: #c9d1d9;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        #gameCanvas {
+            border: 4px solid #30363d;
+            background-color: #161b22;
+            box-shadow: 0 0 20px rgba(49, 133, 156, 0.5); /* Glowing effect */
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        .control-panel {
+            background-color: #161b22;
+            border: 1px solid #30363d;
+            padding: 15px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        /* Custom track styles for sliders */
+        input[type=range]::-webkit-slider-runnable-track {
+            background: #30363d;
+            height: 8px;
+            border-radius: 4px;
+        }
+        input[type=range]:hover::-webkit-slider-thumb {
+             background: #58a6ff;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #2188ff;
+            margin-top: -5px;
+            cursor: pointer;
+        }
+        .info-box {
+            min-height: 80px;
+            background-color: #1f2a37;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+        }
+        .biome-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            border: 1px solid #30363d;
+        }
+        .color-box {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="container">
+        <h1 class="text-3xl font-bold mb-4 text-white">EvoSim 🧪</h1>
+
+        <!-- Canvas for the Simulation Map -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Control Panel -->
+        <div class="control-panel mt-6">
+            <h2 class="text-xl font-semibold mb-3 text-blue-400">Simulation Controls (Day: <span id="dayCounter">0</span>)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Time Control -->
+                <div>
+                    <label for="speedSlider" class="block text-sm font-medium mb-1">Time Speed (<span id="speedValue">50</span> ms/tick)</label>
+                    <input type="range" id="speedSlider" min="10" max="200" value="50" class="w-full">
+                </div>
+
+                <!-- Resource Control -->
+                <div>
+                    <label for="resourceSlider" class="block text-sm font-medium mb-1">Base Food Abundance (<span id="resourceValue">1.0</span>)</label>
+                    <input type="range" id="resourceSlider" min="0.1" max="2.0" step="0.1" value="1.0" class="w-full">
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="md:col-span-2 flex justify-center space-x-4 mt-2">
+                    <button id="toggleButton" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition duration-200">
+                        Start Simulation
+                    </button>
+                    <button id="resetButton" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg transition duration-200">
+                        Reset Map
+                    </button>
+                </div>
+            </div>
+
+            <!-- Simulation Stats -->
+            <div class="mt-4 pt-4 border-t border-gray-700">
+                <h3 class="text-lg font-medium text-yellow-400 mb-2">Ecosystem Statistics</h3>
+                <p id="critterCount">Critters: 0</p>
+                <p id="avgSpeed">Avg Speed: 0.00</p>
+                <p id="avgSize">Avg Size: 0.00</p>
+            </div>
+        </div>
+
+        <!-- Critter Details/Legend -->
+        <div class="w-full max-w-lg mt-6">
+            <h3 class="text-lg font-medium mb-2 text-purple-400">Biome Legend</h3>
+            <div class="biome-legend">
+                <div class="legend-item" style="background-color: #145b3d;">
+                    <div class="color-box" style="background-color: #145b3d;"></div> Forest (High Food, Low Temp, Avg Move Cost)
+                </div>
+                <div class="legend-item" style="background-color: #7b5830;">
+                    <div class="color-box" style="background-color: #7b5830;"></div> Desert (Low Food, High Temp, High Move Cost)
+                </div>
+                <div class="legend-item" style="background-color: #3b505c;">
+                    <div class="color-box" style="background-color: #3b505c;"></div> Tundra (Avg Food, Very Low Temp, Avg Move Cost)
+                </div>
+                <div class="legend-item" style="background-color: #215c7a;">
+                    <div class="color-box" style="background-color: #215c7a;"></div> Water (Zero Food, Avg Temp, High Move Cost)
+                </div>
+            </div>
+
+            <h3 class="text-lg font-medium mt-6 mb-2 text-purple-400">Selected Critter Details</h3>
+            <div id="critterInfo" class="info-box p-3 text-sm">
+                Click on a critter (colored dot) to see its genetic traits.
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // --- CONSTANTS ---
+        const CANVAS = document.getElementById('gameCanvas');
+        const CTX = CANVAS.getContext('2d');
+        const TILE_SIZE = 20;
+        const GRID_WIDTH = CANVAS.width / TILE_SIZE;
+        const GRID_HEIGHT = CANVAS.height / TILE_SIZE;
+        const INITIAL_CRITTERS = 15;
+        const DAY_LENGTH_TICKS = 100;
+
+        // BIOME DEFINITIONS
+        // color: map color
+        // food_multiplier: multiplies the base resource availability
+        // move_cost_multiplier: cost multiplier for moving into this tile (1.0 = base cost)
+        // temp_resistance: how resistant critters must be to thrive (affects metabolism/damage)
+        const BIOMES = {
+            'forest': { color: '#145b3d', food_multiplier: 1.5, move_cost_multiplier: 1.0, temp: 0.5 },
+            'desert': { color: '#7b5830', food_multiplier: 0.5, move_cost_multiplier: 1.5, temp: 0.9 },
+            'tundra': { color: '#3b505c', food_multiplier: 1.0, move_cost_multiplier: 1.2, temp: 0.2 },
+            'water': { color: '#215c7a', food_multiplier: 0.0, move_cost_multiplier: 2.0, temp: 0.6 },
+        };
+        const BIOME_NAMES = Object.keys(BIOMES);
+
+        // --- STATE VARIABLES ---
+        let critters = [];
+        let environment = [];
+        let simulationInterval;
+        let isRunning = false;
+        let tickCounter = 0;
+        let dayCounter = 0;
+        let selectedCritterId = null;
+
+        // Slider values
+        let timeSpeed = parseInt(document.getElementById('speedSlider').value);
+        let baseResourceAbundance = parseFloat(document.getElementById('resourceSlider').value);
+
+        // --- CLASSES ---
+
+        /**
+         * Represents the Environment Map Tile.
+         * Contains resource data and biome type.
+         */
+        class Tile {
+            constructor(x, y, biomeName) {
+                this.x = x;
+                this.y = y;
+                this.biome = BIOMES[biomeName];
+                this.biomeName = biomeName;
+                this.resources = 0; // Resources replenish based on biome
+            }
+
+            replenish() {
+                // Resources replenish gradually based on the biome's multiplier and global abundance
+                const maxResource = 10;
+                this.resources += this.biome.food_multiplier * baseResourceAbundance * 0.1;
+                this.resources = Math.min(this.resources, maxResource);
+            }
+        }
+
+        /**
+         * Represents an Organism (Critter).
+         * Traits are speed, size, and metabolism.
+         */
+        class Critter {
+            constructor(x, y, traits = {}) {
+                this.id = crypto.randomUUID();
+                this.x = x;
+                this.y = y;
+                this.energy = traits.energy !== undefined ? traits.energy : 100;
+                this.age = 0;
+
+                // Traits (Genetics)
+                // Speed: how many tiles it can move per tick (max 2)
+                this.speed = traits.speed !== undefined ? traits.speed : (Math.random() * 1.5 + 0.5); // 0.5 to 2.0
+                // Size: affects energy consumption and fight power (max 5)
+                this.size = traits.size !== undefined ? traits.size : (Math.random() * 2 + 1); // 1.0 to 3.0
+                // Metabolism: how quickly it burns energy (lower is better, max 0.5)
+                this.metabolism = traits.metabolism !== undefined ? traits.metabolism : (Math.random() * 0.3 + 0.1); // 0.1 to 0.4
+            }
+
+            /**
+             * Calculates the base energy cost for surviving this tick.
+             * High speed and size increase consumption.
+             */
+            getMetabolicCost(tile) {
+                // Base cost + size cost + speed cost + environmental cost
+                let cost = 0.5 * this.metabolism +
+                           0.1 * this.size +
+                           0.05 * this.speed;
+
+                // Environmental stress (temp difference)
+                const tempDiff = Math.abs(tile.biome.temp - 0.5); // Assuming 0.5 is optimal temp
+                cost += tempDiff * 0.5; // More difference = higher cost
+
+                return cost;
+            }
+
+            /**
+             * Attempts to move to a new location.
+             */
+            move() {
+                const moves = Math.floor(this.speed); // Max tiles moved per tick
+
+                for (let i = 0; i < moves; i++) {
+                    const dx = Math.floor(Math.random() * 3) - 1; // -1, 0, or 1
+                    const dy = Math.floor(Math.random() * 3) - 1;
+
+                    let newX = this.x + dx;
+                    let newY = this.y + dy;
+
+                    // Clamp to grid boundaries
+                    newX = Math.max(0, Math.min(GRID_WIDTH - 1, newX));
+                    newY = Math.max(0, Math.min(GRID_HEIGHT - 1, newY));
+
+                    const targetTile = environment[newY][newX];
+                    const moveCost = 0.5 * targetTile.biome.move_cost_multiplier;
+
+                    if (this.energy > moveCost) {
+                        this.energy -= moveCost;
+                        this.x = newX;
+                        this.y = newY;
+                    }
+                }
+            }
+
+            /**
+             * Critter eats resources from its current tile.
+             */
+            eat(tile) {
+                const foodCapacity = 20 - this.energy; // Max energy is 100, only eat if not full
+                if (foodCapacity <= 0) return 0;
+
+                const consumptionRate = 0.5 * this.size; // Bigger critters eat more
+                const foodConsumed = Math.min(tile.resources, consumptionRate, foodCapacity);
+
+                tile.resources -= foodConsumed;
+                this.energy += foodConsumed * 2; // Conversion factor
+
+                // Cap energy at max health
+                this.energy = Math.min(100, this.energy);
+                return foodConsumed;
+            }
+
+            /**
+             * Critter attempts to reproduce if it has high energy.
+             */
+            reproduce() {
+                const minReproEnergy = 80;
+                const cost = 50;
+
+                if (this.energy >= minReproEnergy) {
+                    this.energy -= cost;
+
+                    // Create a child with mutated traits
+                    const childTraits = {
+                        energy: cost,
+                        speed: this.mutate(this.speed),
+                        size: this.mutate(this.size),
+                        metabolism: this.mutate(this.metabolism, true) // Metabolism mutates to be lower
+                    };
+
+                    // Place child nearby
+                    const childX = Math.max(0, Math.min(GRID_WIDTH - 1, this.x + Math.floor(Math.random() * 3) - 1));
+                    const childY = Math.max(0, Math.min(GRID_HEIGHT - 1, this.y + Math.floor(Math.random() * 3) - 1));
+
+                    return new Critter(childX, childY, childTraits);
+                }
+                return null;
+            }
+
+            /**
+             * Applies a small random mutation to a trait.
+             */
+            mutate(traitValue, preferLower = false) {
+                const mutationFactor = 0.1;
+                let change = (Math.random() * 2 - 1) * mutationFactor; // -0.1 to +0.1
+
+                if (preferLower) {
+                    change -= mutationFactor * 0.5; // Bias towards decreasing the value
+                }
+
+                let newValue = traitValue + change;
+
+                // Clamp values to biologically sensible ranges
+                if (traitValue === this.speed) newValue = Math.max(0.2, Math.min(3.0, newValue));
+                if (traitValue === this.size) newValue = Math.max(0.5, Math.min(5.0, newValue));
+                if (traitValue === this.metabolism) newValue = Math.max(0.05, Math.min(0.5, newValue));
+
+                return newValue;
+            }
+
+            /**
+             * Critter fights another critter for resources (energy).
+             * @returns {number} The energy gained from the fight.
+             */
+            fight(otherCritter) {
+                // Fighting strength is primarily determined by size
+                const thisStrength = this.size + (this.speed * 0.5);
+                const otherStrength = otherCritter.size + (otherCritter.speed * 0.5);
+
+                const energyTransfer = 15; // Base energy to transfer
+
+                if (thisStrength > otherStrength) {
+                    // This critter wins
+                    this.energy += energyTransfer;
+                    otherCritter.energy -= energyTransfer;
+                    return energyTransfer;
+                } else if (otherStrength > thisStrength) {
+                    // Other critter wins
+                    this.energy -= energyTransfer;
+                    otherCritter.energy += energyTransfer;
+                    return -energyTransfer;
+                }
+                // Tie: no change
+                return 0;
+            }
+        }
+
+        // --- CORE FUNCTIONS ---
+
+        /**
+         * Initializes the environment map with biomes and initial critters.
+         */
+        function initialize() {
+            // 1. Initialize Biome Map using a simple perlin noise/random distribution
+            environment = [];
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                const row = [];
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    // Simple deterministic biome generation based on quadrant
+                    let biomeName;
+                    if (y < GRID_HEIGHT * 0.25) {
+                        biomeName = 'tundra'; // Top quarter
+                    } else if (y < GRID_HEIGHT * 0.6) {
+                        biomeName = 'forest'; // Middle forest
+                    } else if (x > GRID_WIDTH * 0.75) {
+                        biomeName = 'desert'; // Right desert
+                    } else if (Math.random() < 0.1) {
+                         biomeName = 'water'; // Random water patches
+                    }
+                    else {
+                        biomeName = 'forest'; // Default
+                    }
+                    row.push(new Tile(x, y, biomeName));
+                }
+                environment.push(row);
+            }
+
+            // 2. Initialize Critters
+            critters = [];
+            for (let i = 0; i < INITIAL_CRITTERS; i++) {
+                const x = Math.floor(Math.random() * GRID_WIDTH);
+                const y = Math.floor(Math.random() * GRID_HEIGHT);
+                critters.push(new Critter(x, y));
+            }
+
+            tickCounter = 0;
+            dayCounter = 0;
+            selectedCritterId = null;
+            draw();
+            updateStats();
+        }
+
+        /**
+         * Main simulation loop (one tick).
+         */
+        function simulationTick() {
+            if (!isRunning) return;
+
+            tickCounter++;
+            if (tickCounter >= DAY_LENGTH_TICKS) {
+                tickCounter = 0;
+                dayCounter++;
+                document.getElementById('dayCounter').textContent = dayCounter;
+            }
+
+            // 1. Environment Step: Resource replenishment
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    environment[y][x].replenish();
+                }
+            }
+
+            const newCritters = [];
+            const critterMap = {}; // Map to quickly find critters at a location
+            critters.forEach(c => {
+                const key = `${c.x},${c.y}`;
+                if (!critterMap[key]) critterMap[key] = [];
+                critterMap[key].push(c);
+            });
+
+            // 2. Critter Step: Consume, Move, Eat, Reproduce, Fight
+            critters = critters.filter(critter => {
+                const tile = environment[critter.y][critter.x];
+
+                // a. Metabolic cost
+                critter.energy -= critter.getMetabolicCost(tile);
+
+                // b. Die if energy runs out
+                if (critter.energy <= 0) {
+                    // console.log(`Critter ${critter.id.slice(0, 4)} starved to death.`);
+                    if (critter.id === selectedCritterId) selectedCritterId = null;
+                    return false; // Critter dies
+                }
+
+                // c. Move
+                critter.move();
+
+                // d. Eat
+                critter.eat(environment[critter.y][critter.x]);
+
+                // e. Fight (Check for other critters in the same spot)
+                const locationKey = `${critter.x},${critter.y}`;
+                const localCritters = critterMap[locationKey];
+                if (localCritters && localCritters.length > 1) {
+                    const rivals = localCritters.filter(c => c.id !== critter.id);
+                    if (rivals.length > 0) {
+                        // Simple logic: fight one random rival
+                        const rival = rivals[Math.floor(Math.random() * rivals.length)];
+                        critter.fight(rival);
+                    }
+                }
+
+                // f. Reproduce
+                const child = critter.reproduce();
+                if (child) {
+                    newCritters.push(child);
+                }
+
+                critter.age++;
+                return true; // Critter survives
+            });
+
+            // Add new children to the population
+            critters.push(...newCritters);
+
+            // 3. Update Visuals and Stats
+            draw();
+            updateStats();
+
+            // Re-schedule the next tick
+            simulationInterval = setTimeout(simulationTick, timeSpeed);
+        }
+
+        /**
+         * Draws the environment and all critters onto the canvas.
+         */
+        function draw() {
+            // Clear canvas
+            CTX.clearRect(0, 0, CANVAS.width, CANVAS.height);
+
+            // 1. Draw Biome Map and Resources
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    const tile = environment[y][x];
+
+                    // Draw base biome color
+                    CTX.fillStyle = tile.biome.color;
+                    CTX.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+                    // Draw resource overlay (green dot/square)
+                    const resourceLevel = Math.min(1, tile.resources / 10);
+                    if (resourceLevel > 0) {
+                        const colorValue = Math.floor(resourceLevel * 255);
+                        CTX.fillStyle = `rgba(0, ${colorValue}, 0, 0.5)`;
+                        CTX.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+
+            // 2. Draw Critters
+            critters.forEach(c => {
+                CTX.beginPath();
+
+                // Color based on a primary trait (e.g., speed) for visualization
+                // Use HSL for a nice color gradient
+                const hue = Math.floor((c.speed / 3.0) * 120); // 0 (Red/Slow) to 120 (Green/Fast)
+                const lightness = 40 + Math.floor((c.energy / 100) * 30); // Lighter when high energy
+                CTX.fillStyle = `hsl(${hue}, 80%, ${lightness}%)`;
+
+                // Size influences the circle radius
+                const radius = c.size * 2;
+
+                // Draw circle
+                CTX.arc(
+                    c.x * TILE_SIZE + TILE_SIZE / 2,
+                    c.y * TILE_SIZE + TILE_SIZE / 2,
+                    radius,
+                    0,
+                    Math.PI * 2
+                );
+                CTX.fill();
+
+                // Highlight selected critter
+                if (c.id === selectedCritterId) {
+                    CTX.strokeStyle = 'gold';
+                    CTX.lineWidth = 3;
+                    CTX.stroke();
+                }
+            });
+        }
+
+        /**
+         * Updates the display statistics (critter count, average traits).
+         */
+        function updateStats() {
+            const count = critters.length;
+            document.getElementById('critterCount').textContent = `Critters: ${count}`;
+
+            if (count === 0) {
+                document.getElementById('avgSpeed').textContent = 'Avg Speed: 0.00';
+                document.getElementById('avgSize').textContent = 'Avg Size: 0.00';
+                return;
+            }
+
+            const totalSpeed = critters.reduce((sum, c) => sum + c.speed, 0);
+            const totalSize = critters.reduce((sum, c) => sum + c.size, 0);
+
+            document.getElementById('avgSpeed').textContent = `Avg Speed: ${(totalSpeed / count).toFixed(2)}`;
+            document.getElementById('avgSize').textContent = `Avg Size: ${(totalSize / count).toFixed(2)}`;
+
+            // Update selected critter info if one is selected
+            if (selectedCritterId) {
+                const selected = critters.find(c => c.id === selectedCritterId);
+                if (selected) {
+                    displayCritterInfo(selected);
+                } else {
+                    document.getElementById('critterInfo').innerHTML = 'Selected critter died or was removed.';
+                    selectedCritterId = null;
+                }
+            }
+        }
+
+        /**
+         * Displays detailed information about a selected critter.
+         */
+        function displayCritterInfo(critter) {
+            const currentTile = environment[critter.y][critter.x];
+            const infoHTML = `
+                <p class="font-bold text-blue-300">ID: ${critter.id.slice(0, 8)}</p>
+                <p>Energy: <span class="text-green-400">${critter.energy.toFixed(1)} / 100</span></p>
+                <p>Age: ${critter.age} ticks</p>
+                <p class="mt-2 text-yellow-400">--- Genetic Traits ---</p>
+                <p>Speed: ${critter.speed.toFixed(2)} (High = Fast, High Move Cost)</p>
+                <p>Size: ${critter.size.toFixed(2)} (High = Strong, High Metabolic Cost)</p>
+                <p>Metabolism: ${critter.metabolism.toFixed(3)} (Low = Efficient)</p>
+                <p class="mt-2 text-purple-300">--- Current Environment ---</p>
+                <p>Biome: ${currentTile.biomeName}</p>
+                <p>Tile Resources: ${currentTile.resources.toFixed(1)}</p>
+            `;
+            document.getElementById('critterInfo').innerHTML = infoHTML;
+        }
+
+
+        // --- EVENT HANDLERS ---
+
+        /**
+         * Handles click events on the canvas to select a critter.
+         */
+        function handleCanvasClick(event) {
+            const rect = CANVAS.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const clickY = event.clientY - rect.top;
+
+            // Check if any critter was clicked
+            for (const critter of critters) {
+                const cx = critter.x * TILE_SIZE + TILE_SIZE / 2;
+                const cy = critter.y * TILE_SIZE + TILE_SIZE / 2;
+                const radius = critter.size * 2;
+
+                const distance = Math.sqrt(Math.pow(clickX - cx, 2) + Math.pow(clickY - cy, 2));
+
+                if (distance <= radius) {
+                    selectedCritterId = critter.id;
+                    displayCritterInfo(critter);
+                    draw();
+                    return;
+                }
+            }
+
+            // If no critter clicked, deselect
+            selectedCritterId = null;
+            document.getElementById('critterInfo').innerHTML = 'Click on a critter (colored dot) to see its genetic traits.';
+            draw();
+        }
+
+        /**
+         * Toggles the simulation running state.
+         */
+        function toggleSimulation() {
+            isRunning = !isRunning;
+            const button = document.getElementById('toggleButton');
+            if (isRunning) {
+                button.textContent = 'Pause Simulation';
+                button.classList.remove('bg-green-600', 'hover:bg-green-700');
+                button.classList.add('bg-yellow-600', 'hover:bg-yellow-700');
+                simulationTick(); // Start the loop
+            } else {
+                button.textContent = 'Start Simulation';
+                button.classList.remove('bg-yellow-600', 'hover:bg-yellow-700');
+                button.classList.add('bg-green-600', 'hover:bg-green-700');
+                clearTimeout(simulationInterval);
+            }
+        }
+
+        // SLIDER SETUP
+
+        // Speed Slider
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            timeSpeed = parseInt(e.target.value);
+            document.getElementById('speedValue').textContent = timeSpeed;
+            // If running, clear old timer and start new one with new speed
+            if (isRunning) {
+                clearTimeout(simulationInterval);
+                simulationInterval = setTimeout(simulationTick, timeSpeed);
+            }
+        });
+
+        // Resource Slider
+        document.getElementById('resourceSlider').addEventListener('input', (e) => {
+            baseResourceAbundance = parseFloat(e.target.value);
+            document.getElementById('resourceValue').textContent = baseResourceAbundance.toFixed(1);
+        });
+
+        // Button Listeners
+        document.getElementById('toggleButton').addEventListener('click', toggleSimulation);
+        document.getElementById('resetButton').addEventListener('click', () => {
+            // Stop, Initialize, then re-draw
+            isRunning = false;
+            clearTimeout(simulationInterval);
+            initialize();
+            document.getElementById('toggleButton').textContent = 'Start Simulation';
+            document.getElementById('toggleButton').classList.remove('bg-yellow-600', 'hover:bg-yellow-700');
+            document.getElementById('toggleButton').classList.add('bg-green-600', 'hover:bg-green-700');
+        });
+
+        // Canvas Click Listener
+        CANVAS.addEventListener('click', handleCanvasClick);
+
+        // --- INITIALIZATION CALL ---
+        initialize();
+
+    </script>
+</body>
+</html>
